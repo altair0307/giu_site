@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
+
+const PAGE_SIZE = 20;
 
 type AdminGamesPageProps = {
   searchParams: Promise<{
+    page?: string;
     q?: string;
     category?: string;
     owner?: string;
@@ -24,24 +28,35 @@ export default async function AdminGamesPage({ searchParams }: AdminGamesPagePro
   if (owner) returnParams.set("owner", owner);
   if (loanEnabled) returnParams.set("loanEnabled", loanEnabled);
 
-  const gameEditReturnTo = `/admin/games${returnParams.size ? `?${returnParams.toString()}` : ""}#game-edit`;
+  function pageHref(page: number) {
+    const query = new URLSearchParams(returnParams);
+    if (page > 1) query.set("page", String(page));
+    return `/admin/games${query.size ? `?${query}` : ""}#game-edit`;
+  }
 
+  const where = {
+    ...(loanEnabled ? { isLoanEnabled: loanEnabled === "true" } : {}),
+    ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
+    ...(category ? { genre: { contains: category, mode: "insensitive" as const } } : {}),
+    ...(owner ? { owner: { contains: owner, mode: "insensitive" as const } } : {})
+  };
+  const total = await prisma.game.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const requestedPage = Number(params.page);
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(totalPages, Math.max(1, requestedPage)) : 1;
+  const gameEditReturnTo = pageHref(page);
   const games = await prisma.game.findMany({
-    where: {
-      ...(loanEnabled ? { isLoanEnabled: loanEnabled === "true" } : {}),
-      ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
-      ...(category ? { genre: { contains: category, mode: "insensitive" as const } } : {}),
-      ...(owner ? { owner: { contains: owner, mode: "insensitive" as const } } : {})
-    },
-    orderBy: { title: "asc" },
-    take: 20
+    where,
+    orderBy: [{ title: "asc" }, { id: "asc" }],
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE
   });
 
   return (
     <section className="admin-page">
       <div className="section-heading" id="game-edit">
         <h2>게임 수정</h2>
-        <span>최대 20개 표시</span>
+        <span>검색 결과 {total}개 · 페이지당 {PAGE_SIZE}개</span>
       </div>
       {params.gameNotice ? <p className="notice success-notice">{params.gameNotice}</p> : null}
       {params.gameError ? <p className="notice error-notice">{params.gameError}</p> : null}
@@ -126,6 +141,13 @@ export default async function AdminGamesPage({ searchParams }: AdminGamesPagePro
         ))}
         {games.length === 0 ? <p className="empty">조건에 맞는 게임이 없습니다.</p> : null}
       </div>
+      {totalPages > 1 && (
+        <nav className="pager" aria-label="게임 목록 페이지">
+          {page > 1 && <Link className="pager-link" href={pageHref(page - 1)}>이전</Link>}
+          <span className="pager-status">{page} / {totalPages}</span>
+          {page < totalPages && <Link className="pager-link" href={pageHref(page + 1)}>다음</Link>}
+        </nav>
+      )}
     </section>
   );
 }

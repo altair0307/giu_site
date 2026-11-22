@@ -774,6 +774,10 @@ h3 {
   align-items: end;
 }
 
+.admin-game-search-bar {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+
 .admin-search-bar {
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }

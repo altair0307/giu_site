@@ -5,6 +5,7 @@ type AdminGamesPageProps = {
     q?: string;
     category?: string;
     owner?: string;
+    loanEnabled?: string;
     gameNotice?: string;
     gameError?: string;
   }>;
@@ -15,16 +16,19 @@ export default async function AdminGamesPage({ searchParams }: AdminGamesPagePro
   const q = (params.q ?? "").trim();
   const category = (params.category ?? "").trim();
   const owner = (params.owner ?? "").trim();
+  const loanEnabled = params.loanEnabled === "true" || params.loanEnabled === "false" ? params.loanEnabled : "";
   const returnParams = new URLSearchParams();
 
   if (q) returnParams.set("q", q);
   if (category) returnParams.set("category", category);
   if (owner) returnParams.set("owner", owner);
+  if (loanEnabled) returnParams.set("loanEnabled", loanEnabled);
 
   const gameEditReturnTo = `/admin/games${returnParams.size ? `?${returnParams.toString()}` : ""}#game-edit`;
 
   const games = await prisma.game.findMany({
     where: {
+      ...(loanEnabled ? { isLoanEnabled: loanEnabled === "true" } : {}),
       ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
       ...(category ? { genre: { contains: category, mode: "insensitive" as const } } : {}),
       ...(owner ? { owner: { contains: owner, mode: "insensitive" as const } } : {})
@@ -41,10 +45,15 @@ export default async function AdminGamesPage({ searchParams }: AdminGamesPagePro
       </div>
       {params.gameNotice ? <p className="notice success-notice">{params.gameNotice}</p> : null}
       {params.gameError ? <p className="notice error-notice">{params.gameError}</p> : null}
-      <form className="filter-bar admin-search-bar">
+      <form className="filter-bar admin-game-search-bar">
         <input name="q" defaultValue={q} placeholder="게임명 검색" />
         <input name="category" defaultValue={category} placeholder="카테고리(장르) 검색" />
         <input name="owner" defaultValue={owner} placeholder="소유자 검색" />
+        <select name="loanEnabled" aria-label="대여 설정" defaultValue={loanEnabled}>
+          <option value="">대여 설정 전체</option>
+          <option value="true">대여 활성화</option>
+          <option value="false">대여 비활성화</option>
+        </select>
         <button className="secondary-button">검색</button>
       </form>
 

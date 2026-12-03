@@ -136,7 +136,10 @@ export default async function AdminGamesPage({ searchParams }: AdminGamesPagePro
               비고
               <input name="note" defaultValue={game.note ?? ""} />
             </label>
-            <button className="secondary-button">저장</button>
+            <div className="row-actions">
+              <button className="secondary-button">저장</button>
+              <Link className="ghost-link" href={`/admin/games/${game.id}/delete?returnTo=${encodeURIComponent(gameEditReturnTo)}`} aria-label={`${game.title} 삭제`}>삭제</Link>
+            </div>
           </form>
         ))}
         {games.length === 0 ? <p className="empty">조건에 맞는 게임이 없습니다.</p> : null}

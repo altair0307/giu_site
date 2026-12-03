@@ -31,9 +31,14 @@ export async function destroySession() {
   const token = cookieStore.get(COOKIE_NAME)?.value;
 
   if (token) {
+    const deviceId = cookieStore.get("giu_push_device")?.value;
+    if (deviceId) {
+      await prisma.adminPushSubscription.deleteMany({ where: { id: deviceId, user: { sessions: { some: { token } } } } });
+    }
     await prisma.session.deleteMany({ where: { token } });
   }
 
+  cookieStore.delete("giu_push_device");
   cookieStore.delete(COOKIE_NAME);
 }
 

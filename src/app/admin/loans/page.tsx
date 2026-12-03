@@ -14,13 +14,14 @@ const dateFormatter = createKoreaDateFormatter({
 type AdminLoansPageProps = {
   searchParams: Promise<{
     notice?: string;
+    loan?: string;
   }>;
 };
 
 export default async function AdminLoansPage({ searchParams }: AdminLoansPageProps) {
   const params = await searchParams;
   const loans = await prisma.loan.findMany({
-    where: { status: "ACTIVE" },
+    where: { status: "ACTIVE", id: params.loan },
     include: {
       game: true,
       borrower: {
@@ -109,7 +110,7 @@ export default async function AdminLoansPage({ searchParams }: AdminLoansPagePro
             </article>
           );
         })}
-        {loans.length === 0 ? <p className="empty">대여 기록이 없습니다.</p> : null}
+        {loans.length === 0 ? <p className="empty">{params.loan ? "이미 종료되었거나 삭제된 대여입니다." : "대여 기록이 없습니다."}</p> : null}
       </div>
     </section>
   );

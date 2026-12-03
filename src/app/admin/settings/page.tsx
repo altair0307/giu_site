@@ -1,3 +1,5 @@
+import { pushPublicKey } from "@/lib/admin-push";
+import { PushSettings } from "./push-settings";
 import { updateLoanPolicyAction } from "@/app/actions";
 import { ActionForm } from "@/app/action-form";
 import { getLoanPolicy } from "@/lib/loan-policy";
@@ -13,6 +15,8 @@ export default async function AdminSettingsPage() {
           <h2>대여 설정</h2>
         </div>
       </div>
+
+      <PushSettings publicKey={pushPublicKey()} />
 
       <ActionForm title="회원 대여 제한" submitLabel="대여 제한 저장" action={updateLoanPolicyAction}>
         <label>

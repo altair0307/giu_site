@@ -23,6 +23,7 @@ import { NEGATIVE_RATING_REASON_VALUES, POSITIVE_RATING_REASON_VALUES, RATING_RE
 import { parseGameWorkbook } from "@/lib/game-spreadsheet";
 import { safeInternalPath } from "@/lib/navigation";
 import { assertUserCanBorrow, loanDueAt } from "@/lib/loan-policy";
+import { notifyAdmins } from "@/lib/admin-push";
 import { notifyLoanBorrowed, notifyReturnRequested } from "@/lib/notifications";
 import { assertRateLimit } from "@/lib/rate-limit";
 import { getClientKey } from "@/lib/request";
@@ -668,7 +669,10 @@ export async function borrowGameAction(formData: FormData) {
     };
   });
 
-  await notifyLoanBorrowed(borrowedLoan);
+  await Promise.all([
+    notifyAdmins("LOAN_BORROWED", borrowedLoan.loanId, borrowedLoan.gameTitle),
+    notifyLoanBorrowed(borrowedLoan)
+  ]);
 
   revalidatePath("/");
   revalidatePath("/account");
@@ -730,6 +734,7 @@ export async function returnGameAction(formData: FormData) {
     return request;
   });
 
+  await notifyAdmins("RETURN_REQUESTED", returnRequest.id, activeLoan.game.title);
   await notifyReturnRequested({
     loanId,
     loanRequestId: returnRequest.id,
@@ -885,7 +890,10 @@ export async function approveLoanRequestAction(formData: FormData) {
   });
 
   if (borrowedLoan) {
-    await notifyLoanBorrowed(borrowedLoan);
+    await Promise.all([
+      notifyAdmins("LOAN_BORROWED", borrowedLoan.loanId, borrowedLoan.gameTitle),
+      notifyLoanBorrowed(borrowedLoan)
+    ]);
   }
 
   revalidatePath("/");

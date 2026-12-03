@@ -126,9 +126,11 @@ enum NotificationType {
 
 enum NotificationChannel {
   DISCORD
+  WEB_PUSH
 }
 
 enum NotificationStatus {
+  SENDING
   SENT
   FAILED
 }
@@ -148,6 +150,7 @@ model User {
   ratings              GameRating[]
   meetups              Meetup[]
   participants         MeetupParticipant[]
+  pushSubscriptions    AdminPushSubscription[]
   sessions             Session[]
   hostedBridgeRooms    BridgeRoom[]
   bridgeSeats          BridgeSeat[]
@@ -572,4 +575,15 @@ model GeneralActivityLog {
   @@index([targetType])
   @@index([targetId])
   @@index([occurredAt])
+}
+
+model AdminPushSubscription {
+  id       String @id @default(cuid())
+  endpoint String @unique
+  p256dh   String
+  auth     String
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

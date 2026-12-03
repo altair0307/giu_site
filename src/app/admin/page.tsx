@@ -12,6 +12,25 @@ const dateFormatter = createKoreaDateFormatter({
   minute: "2-digit"
 });
 
+const requestDetails = {
+  game: true,
+  requester: { select: { name: true, loginId: true, studentId: true } },
+  loan: {
+    include: {
+      borrower: { select: { name: true, loginId: true, studentId: true } },
+      photos: {
+        where: { type: "RETURN" },
+        orderBy: { createdAt: "desc" },
+        take: 1
+      }
+    }
+  },
+  photos: {
+    orderBy: { createdAt: "desc" },
+    take: 1
+  }
+} as const;
+
 type AdminPageProps = { searchParams: Promise<{ request?: string }> };
 
 export default async function AdminPage({ searchParams }: AdminPageProps) {
@@ -19,24 +38,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const [loanRequests, userCount, gameCount, meetupCount, activityLogCount] = await Promise.all([
     prisma.loanRequest.findMany({
       where: { status: "PENDING" },
-      include: {
-        game: true,
-        requester: { select: { name: true, loginId: true, studentId: true } },
-        loan: {
-          include: {
-            borrower: { select: { name: true, loginId: true, studentId: true } },
-            photos: {
-              where: { type: "RETURN" },
-              orderBy: { createdAt: "desc" },
-              take: 1
-            }
-          }
-        },
-        photos: {
-          orderBy: { createdAt: "desc" },
-          take: 1
-        }
-      },
+      include: requestDetails,
       orderBy: { requestedAt: "asc" },
       take: 80
     }),
@@ -45,7 +47,11 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     prisma.meetup.count({ where: { startsAt: { gte: new Date() } } }),
     Promise.all([prisma.loanActivityLog.count(), prisma.meetupActivityLog.count()]).then(([loanCount, meetupLogCount]) => loanCount + meetupLogCount)
   ]);
-  const selectedRequest = loanRequests.find((request) => request.id === params.request) ?? loanRequests[0] ?? null;
+  const selectedRequest = params.request
+    ? loanRequests.find((request) => request.id === params.request) ?? await prisma.loanRequest.findFirst({
+        where: { id: params.request, status: "PENDING" }, include: requestDetails
+      })
+    : loanRequests[0];
   const monthRange = getKoreaMonthRange(new Date());
   const [selectedMonthlyLoans, selectedActiveLoans, loanPolicy] = selectedRequest
     ? await Promise.all([
@@ -85,6 +91,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           <h2>대여/반납 승인</h2>
           <span>{loanRequests.length}건 대기</span>
         </div>
+        {params.request && !selectedRequest && <p className="notice">이미 처리되었거나 삭제된 요청입니다.</p>}
         <div className="approval-workspace">
         <div className="admin-meetup-list approval-list">
           {loanRequests.map((request) => (

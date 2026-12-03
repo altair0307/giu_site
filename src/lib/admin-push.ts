@@ -9,7 +9,7 @@ export const subscriptionSchema = z.object({
     const url = new URL(value);
     const host = url.hostname;
     return url.protocol === "https:" && !url.port && !url.username && !url.password &&
-      (host === "fcm.googleapis.com" || host === "web.push.apple.com" ||
+      (host === "fcm.googleapis.com" || host === "jmt17.google.com" || host === "web.push.apple.com" ||
        host.endsWith(".push.apple.com") || host === "updates.push.services.mozilla.com" ||
        host.endsWith(".notify.windows.com"));
   }),

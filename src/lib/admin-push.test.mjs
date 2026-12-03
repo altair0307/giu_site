@@ -23,7 +23,8 @@ test("운영진 기기별 중복 방지, 실패 재시도 및 만료 구독 정�
   }));
   const keys = { p256dh: devices[0].p256dh, auth: devices[0].auth };
   assert.ok(subscriptionSchema.safeParse({ endpoint: devices[0].endpoint, keys }).success);
-  for (const endpoint of ["broken", "https://localhost/push", "https://fcm.googleapis.com.invalid/push"]) {
+  assert.ok(subscriptionSchema.safeParse({ endpoint: "https://jmt17.google.com/fcm/send/example", keys }).success);
+  for (const endpoint of ["https://jmt17.google.com.invalid/push", "https://other.google.com/push", "http://jmt17.google.com/push", "broken", "https://localhost/push", "https://fcm.googleapis.com.invalid/push"]) {
     assert.equal(subscriptionSchema.safeParse({ endpoint, keys }).success, false);
   }
 

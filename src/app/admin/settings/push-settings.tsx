@@ -38,25 +38,35 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
   async function change(action: "enable" | "disable" | "test") {
     if (!registration) return;
     setBusy(true);
+    let step = action === "test" ? "테스트 알림 발송" : action === "disable" ? "기기 알림 해제" : "알림 권한 확인";
     try {
       if (action === "enable" && await Notification.requestPermission() !== "granted") {
         setNotice("휴대폰 또는 브라우저 설정에서 GIU 알림을 허용해주세요.");
         return;
       }
+      step = "기기 구독 확인";
       let sub = await registration.pushManager.getSubscription();
       if (action === "enable") {
+        step = "브라우저 푸시 서비스 연결";
         sub ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-        await enableDevice(sub.toJSON());
+        step = "GIU 기기 등록";
+        const result = await enableDevice(sub.toJSON());
+        if (result.error) {
+          setNotice(result.error);
+          return;
+        }
         setEnabled(true);
         setNotice("이 기기에서 대여 완료와 반납 요청 알림을 받습니다.");
       } else if (action === "disable") {
         if (sub) {
+          step = "기기 알림 해제";
           await disableDevice(sub.endpoint);
           await sub.unsubscribe();
         }
         setEnabled(false);
         setNotice("이 기기 알림을 껐습니다.");
       } else if (sub) {
+        step = "테스트 알림 발송";
         await testDevice(sub.endpoint);
         setNotice("테스트 알림을 보냈습니다. 기기의 알림 센터에서 확인해주세요.");
       } else {
@@ -64,7 +74,7 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
         setNotice("알림 받기를 다시 켜주세요.");
       }
     } catch {
-      setNotice("알림 설정 또는 전송에 실패했습니다. 기기 권한을 확인하고 다시 시도해주세요.");
+      setNotice(`${step} 단계에서 실패했습니다. 잠시 후 다시 시도해주세요.`);
     } finally {
       setBusy(false);
     }

@@ -35,6 +35,22 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
     return () => { current = false; };
   }, [publicKey]);
 
+  async function checkDisplay() {
+    if (!registration) return;
+    setBusy(true);
+    try {
+      await registration.showNotification("GIU 기기 표시 테스트", {
+        body: "이 알림이 보이면 브라우저에서 휴대폰 알림을 표시할 수 있습니다.",
+        icon: "/giu-192.png", data: { url: "/admin/settings" }
+      });
+      setNotice("이 기기에 직접 표시를 요청했습니다. 알림창을 내려 ‘GIU 기기 표시 테스트’를 확인해주세요.");
+    } catch {
+      setNotice("이 기기에서 알림을 표시하지 못했습니다. 휴대폰의 브라우저 앱 알림과 GIU 사이트 권한을 확인해주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function change(action: "enable" | "disable" | "test") {
     if (!registration) return;
     setBusy(true);
@@ -71,12 +87,23 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
         setNotice("이 기기 알림을 껐습니다.");
       } else if (sub) {
         step = "테스트 알림 발송";
-        if (await testDevice(sub.endpoint) === "expired") {
+        const result = await testDevice(sub.endpoint);
+        if (result.status === "expired") {
           setEnabled(false);
           setNotice("푸시 서버에서 이 구독이 만료되었습니다. ‘이 기기에서 알림 받기’를 눌러 새로 등록해주세요.");
           return;
         }
-        setNotice("테스트 알림을 보냈습니다. 기기의 알림 센터에서 확인해주세요.");
+        setNotice("푸시 서버가 접수했습니다. 이 브라우저에서 알림을 확인하고 있습니다.");
+        if (typeof registration.getNotifications === "function") {
+          for (let attempt = 0; attempt < 6; attempt++) {
+            if ((await registration.getNotifications({ tag: result.tag })).length) {
+              setNotice("이 브라우저의 알림 목록에서 테스트 알림을 확인했습니다. 휴대폰 알림창과 팝업 설정을 확인해주세요.");
+              return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        }
+        setNotice("푸시 서버 접수 후 이 브라우저에서 표시 여부를 확인하지 못했습니다. ‘기기 표시 테스트’로 알림창에 표시되는지 확인해주세요.");
       } else {
         setEnabled(false);
         setNotice("알림 받기를 다시 켜주세요.");
@@ -96,6 +123,7 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
         {enabled ? "이 기기 알림 끄기" : "이 기기에서 알림 받기"}
       </button>
       {enabled && <button type="button" className="ghost-button" disabled={busy} onClick={() => change("test")}>테스트 알림 보내기</button>}
+      {enabled && <button type="button" className="ghost-button" disabled={busy} onClick={checkDisplay}>기기 표시 테스트</button>}
     </div>}
     <p aria-live="polite">{notice}</p>
   </section>;

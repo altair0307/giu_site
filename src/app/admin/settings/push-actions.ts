@@ -52,12 +52,13 @@ export async function testDevice(endpoint: string) {
   const user = await admin();
   assertRateLimit(`push-test:${user.id}`, 5);
   const device = await prisma.adminPushSubscription.findFirst({ where: { endpoint, userId: user.id } });
-  if (!device) return "expired";
+  if (!device) return { status: "expired" } as const;
   try {
-    await sendDevicePush(device, { title: "GIU 테스트 알림", body: "이 기기에서 운영 알림을 받을 수 있습니다.", url: "/admin/settings", tag: "giu-test" });
-    return "sent";
+    const tag = `giu-test-${crypto.randomUUID()}`;
+    await sendDevicePush(device, { title: "GIU 테스트 알림", body: "이 기기에서 운영 알림을 받을 수 있습니다.", url: "/admin/settings", tag });
+    return { status: "accepted", tag } as const;
   } catch (error) {
-    if (error instanceof ExpiredPushSubscriptionError) return "expired";
+    if (error instanceof ExpiredPushSubscriptionError) return { status: "expired" } as const;
     throw error;
   }
 }

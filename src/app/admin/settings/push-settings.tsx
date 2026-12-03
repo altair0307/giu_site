@@ -48,6 +48,10 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
       let sub = await registration.pushManager.getSubscription();
       if (action === "enable") {
         step = "브라우저 푸시 서비스 연결";
+        if (sub && !await deviceEnabled(sub.endpoint)) {
+          await sub.unsubscribe();
+          sub = null;
+        }
         sub ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
         step = "GIU 기기 등록";
         const result = await enableDevice(sub.toJSON());
@@ -67,7 +71,11 @@ export function PushSettings({ publicKey }: { publicKey: string }) {
         setNotice("이 기기 알림을 껐습니다.");
       } else if (sub) {
         step = "테스트 알림 발송";
-        await testDevice(sub.endpoint);
+        if (await testDevice(sub.endpoint) === "expired") {
+          setEnabled(false);
+          setNotice("푸시 서버에서 이 구독이 만료되었습니다. ‘이 기기에서 알림 받기’를 눌러 새로 등록해주세요.");
+          return;
+        }
         setNotice("테스트 알림을 보냈습니다. 기기의 알림 센터에서 확인해주세요.");
       } else {
         setEnabled(false);

@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { pushPublicKey, sendDevicePush, subscriptionSchema } from "@/lib/admin-push";
+import { ExpiredPushSubscriptionError, pushPublicKey, sendDevicePush, subscriptionSchema } from "@/lib/admin-push";
 import { assertRateLimit } from "@/lib/rate-limit";
 
 async function admin() {
@@ -51,6 +51,13 @@ export async function disableDevice(endpoint: string) {
 export async function testDevice(endpoint: string) {
   const user = await admin();
   assertRateLimit(`push-test:${user.id}`, 5);
-  const device = await prisma.adminPushSubscription.findFirstOrThrow({ where: { endpoint, userId: user.id } });
-  await sendDevicePush(device, { title: "GIU 테스트 알림", body: "이 기기에서 운영 알림을 받을 수 있습니다.", url: "/admin/settings", tag: "giu-test" });
+  const device = await prisma.adminPushSubscription.findFirst({ where: { endpoint, userId: user.id } });
+  if (!device) return "expired";
+  try {
+    await sendDevicePush(device, { title: "GIU 테스트 알림", body: "이 기기에서 운영 알림을 받을 수 있습니다.", url: "/admin/settings", tag: "giu-test" });
+    return "sent";
+  } catch (error) {
+    if (error instanceof ExpiredPushSubscriptionError) return "expired";
+    throw error;
+  }
 }

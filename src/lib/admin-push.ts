@@ -25,6 +25,8 @@ export function pushPublicKey() {
 
 type Payload = { title: string; body: string; url: string; tag: string };
 
+export class ExpiredPushSubscriptionError extends Error {}
+
 export async function sendDevicePush(device: AdminPushSubscription, payload: Payload) {
   try {
     await sendNotification({
@@ -41,6 +43,7 @@ export async function sendDevicePush(device: AdminPushSubscription, payload: Pay
   } catch (error) {
     if (error instanceof WebPushError && [404, 410].includes(error.statusCode)) {
       await prisma.adminPushSubscription.deleteMany({ where: { id: device.id, auth: device.auth } });
+      throw new ExpiredPushSubscriptionError(`푸시 서비스 응답 ${error.statusCode}`);
     }
     throw new Error(error instanceof WebPushError ? `푸시 서비스 응답 ${error.statusCode}` : "푸시 전송 실패");
   }
